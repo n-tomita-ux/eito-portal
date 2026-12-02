@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>社内ポータル｜栄都工業</title>
+<link id="fav" rel="icon" type="image/png" href="assets/favicon_eito.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14161B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="栄都ポータル">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!--
+  社内ポータル 入口ページ｜栄都工業　Rev03-20261202（Rev02：ホーム画面に追加でアプリとして置ける・アプリのアイコンにも数字／Rev03：伝言が届いたら通知）
+  中身は社内ポータル（GAS）。この入口ページは、タブのアイコン（会社のマーク）と
+  赤い数字（やることの件数）を出すためだけのもの。データはここには一切置かない。
+  ポータルから postMessage({eitoPortal:1, badge:n}) を受け取って、タブの題名とアイコンを書き換える。
+-->
+<style>
+  html,body{margin:0;height:100%;background:#F4F2EF;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+  iframe{position:fixed;top:env(safe-area-inset-top,0);left:0;right:0;bottom:0;width:100%;height:calc(100% - env(safe-area-inset-top,0px));border:0;display:block}
+  body{background:#14161B}
+  #help{display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#fff;border:1px solid #EEE7DF;border-radius:12px;
+    box-shadow:0 2px 12px rgba(0,0,0,.1);padding:10px 16px;font-size:13px;color:#333;z-index:2;text-align:center;line-height:1.7}
+  #help a{color:#007AFF;font-weight:600}
+</style>
+</head>
+<body>
+<iframe id="app" title="社内ポータル" allow="clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
+<div id="help">表示されないときは、eito810.com のアカウントでGoogleにログインしてから開き直してください<br>
+  <a id="direct" target="_top">ポータルを直接開く →</a></div>
+<script>
+// ▼ 社内ポータル（GAS）のウェブアプリURL（/exec）
+const PORTAL_URL = 'https://script.google.com/macros/s/AKfycbwcd9JqXmjWGezJXo2mbw3AnZXu8SOdNKnW-3WKrVz0pdxBjtLnjQ75Bl5wTgMNcQQStA/exec';
+const BASE_TITLE = '社内ポータル｜栄都工業';
+const app = document.getElementById('app');
+app.src = PORTAL_URL;
+document.getElementById('direct').href = PORTAL_URL;
+
+// 15秒たってもポータルから「読み込めた」が来なければ、案内を出す（ログインしていないときなど）
+let ready = false;
+setTimeout(function () { if (!ready) document.getElementById('help').style.display = 'block'; }, 15000);
+
+// 会社のマークに赤い数字を描く
+const base = new Image();
+base.src = 'assets/favicon_eito.png';
+function setBadge(n) {
+  document.title = n > 0 ? '(' + n + ') ' + BASE_TITLE : BASE_TITLE;
+  try { if (navigator.setAppBadge) { n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (e) {}   // ホーム画面のアプリのアイコンにも数字（対応している端末だけ）
+  const link = document.getElementById('fav');
+  if (!(n > 0)) { link.href = 'assets/favicon_eito.png'; return; }
+  const draw = function () {
+    const S = 64, c = document.createElement('canvas'); c.width = c.height = S;
+    const x = c.getContext('2d');
+    x.drawImage(base, 0, 0, S, S);
+    const t = n > 99 ? '99+' : String(n), r = t.length > 1 ? 20 : 18;
+    x.beginPath(); x.arc(S - r, r, r, 0, Math.PI * 2); x.fillStyle = '#E53935'; x.fill();
+    x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke();
+    x.fillStyle = '#fff'; x.font = 'bold ' + (t.length > 2 ? 16 : t.length > 1 ? 22 : 26) + 'px sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, S - r, r + 1);
+    link.href = c.toDataURL('image/png');
+  };
+  if (base.complete) draw(); else base.onload = draw;
+}
+
+// ポータル（googleusercontent.com の中）からの知らせだけを受け取る
+window.addEventListener('message', function (e) {
+  if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin)) return;
+  const d = e.data || {};
+  if (!d.eitoPortal) return;
+  if (d.ready) { ready = true; document.getElementById('help').style.display = 'none'; }
+  if (typeof d.badge === 'number') { ready = true; setBadge(d.badge); }
+  // Rev03：伝言が届いたときの通知（このページは画面の外側なので、パソコン・スマホの通知を出せる）
+  if (d.askNotify && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (er) {} }
+  if (d.notify && 'Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
+    try { const nt = new Notification(String(d.notify.title || '社内ポータル'), { body: String(d.notify.body || ''), icon: 'icon-192.png', tag: 'eito-board' }); nt.onclick = function () { window.focus(); nt.close(); }; } catch (er) {}
+  }
+});
+</script>
+</body>
+</html>
