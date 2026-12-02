@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="栄都ポータル">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!--
-  社内ポータル 入口ページ｜栄都工業　Rev05-20261202（Rev05：枠の中で開けないときは自動でポータルを直接開く／Rev04：個人アカウントで開かれないよう、栄都工業のアカウント用URLで開く／Rev02：ホーム画面に追加でアプリとして置ける・アプリのアイコンにも数字／Rev03：伝言が届いたら通知）
+  社内ポータル 入口ページ｜栄都工業　Rev06-20261202（Rev06：枠の中で開けない端末は、次から最初からポータルを直接開く（許可のくり返し対策）／Rev05：枠の中で開けないときは自動でポータルを直接開く／Rev04：個人アカウントで開かれないよう、栄都工業のアカウント用URLで開く／Rev02：ホーム画面に追加でアプリとして置ける・アプリのアイコンにも数字／Rev03：伝言が届いたら通知）
   中身は社内ポータル（GAS）。この入口ページは、タブのアイコン（会社のマーク）と
   赤い数字（やることの件数）を出すためだけのもの。データはここには一切置かない。
   ポータルから postMessage({eitoPortal:1, badge:n}) を受け取って、タブの題名とアイコンを書き換える。
@@ -36,19 +36,26 @@
 const PORTAL_URL = 'https://script.google.com/a/macros/eito810.com/s/AKfycbwcd9JqXmjWGezJXo2mbw3AnZXu8SOdNKnW-3WKrVz0pdxBjtLnjQ75Bl5wTgMNcQQStA/exec';
 const BASE_TITLE = '社内ポータル｜栄都工業';
 const app = document.getElementById('app');
-app.src = PORTAL_URL;
 document.getElementById('direct').href = PORTAL_URL;
 
-// Rev05：10秒たってもポータルから「読み込めた」が来なければ、枠の中ではなく、ポータル（GAS）そのものを開き直す
-// （個人アカウントが先に選ばれる・許可が必要などで、Googleの確認画面が枠の中に出せないとき。直接開けば会社のアカウントを選べる）
+// Rev06：枠の中で開けない環境（iPhoneのSafari、個人アカウントが先に選ばれる など）では、
+// Googleのログイン・許可画面が枠の中に出せず「許可」がくり返しになる。
+// → 一度でも枠の中で開けなかった端末は、次からは最初からポータル（GAS）を直接開く。
+const FRAME_KEY = 'eito_portal_frame';   // 'ok' = 枠の中で開けた / 'ng' = 開けなかった
+let frameState = '';
+try { frameState = localStorage.getItem(FRAME_KEY) || ''; } catch (e) {}
 let ready = false, alive = false;
 function goDirect() {
-  if (ready) return;
-  document.getElementById('help').style.display = 'block';
-  try { location.replace(PORTAL_URL); } catch (e) {}
+  if (alive || ready) return;
+  try { localStorage.setItem(FRAME_KEY, 'ng'); } catch (e) {}
+  location.replace(PORTAL_URL);
 }
-setTimeout(function () { if (!alive) goDirect(); }, 10000);   // ポータルの画面が来ない（Googleの確認画面で止まっている）
-setTimeout(goDirect, 25000);                                    // 画面は来たが、読み込みが終わらない
+if (frameState === 'ng') {
+  location.replace(PORTAL_URL);              // この端末は直接開く
+} else {
+  app.src = PORTAL_URL;
+  setTimeout(goDirect, frameState === 'ok' ? 15000 : 8000);   // ポータルの画面が届かない＝Googleの画面で止まっている
+}
 
 // 会社のマークに赤い数字を描く
 const base = new Image();
@@ -77,7 +84,7 @@ window.addEventListener('message', function (e) {
   if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin)) return;
   const d = e.data || {};
   if (!d.eitoPortal) return;
-  if (d.hello) alive = true;
+  if (d.hello) { alive = true; try { localStorage.setItem(FRAME_KEY, 'ok'); } catch (er) {} }
   if (d.ready) { ready = alive = true; document.getElementById('help').style.display = 'none'; }
   if (typeof d.badge === 'number') { ready = alive = true; setBadge(d.badge); }
   // Rev03：伝言が届いたときの通知（このページは画面の外側なので、パソコン・スマホの通知を出せる）
