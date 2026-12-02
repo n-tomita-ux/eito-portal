@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="栄都ポータル">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!--
-  社内ポータル 入口ページ｜栄都工業　Rev03-20261202（Rev02：ホーム画面に追加でアプリとして置ける・アプリのアイコンにも数字／Rev03：伝言が届いたら通知）
+  社内ポータル 入口ページ｜栄都工業　Rev04-20261202（Rev04：個人アカウントで開かれないよう、栄都工業のアカウント用URLで開く／Rev02：ホーム画面に追加でアプリとして置ける・アプリのアイコンにも数字／Rev03：伝言が届いたら通知）
   中身は社内ポータル（GAS）。この入口ページは、タブのアイコン（会社のマーク）と
   赤い数字（やることの件数）を出すためだけのもの。データはここには一切置かない。
   ポータルから postMessage({eitoPortal:1, badge:n}) を受け取って、タブの題名とアイコンを書き換える。
@@ -33,7 +33,7 @@
   <a id="direct" target="_top">ポータルを直接開く →</a></div>
 <script>
 // ▼ 社内ポータル（GAS）のウェブアプリURL（/exec）
-const PORTAL_URL = 'https://script.google.com/macros/s/AKfycbwcd9JqXmjWGezJXo2mbw3AnZXu8SOdNKnW-3WKrVz0pdxBjtLnjQ75Bl5wTgMNcQQStA/exec';
+const PORTAL_URL = 'https://script.google.com/a/macros/eito810.com/s/AKfycbwcd9JqXmjWGezJXo2mbw3AnZXu8SOdNKnW-3WKrVz0pdxBjtLnjQ75Bl5wTgMNcQQStA/exec';
 const BASE_TITLE = '社内ポータル｜栄都工業';
 const app = document.getElementById('app');
 app.src = PORTAL_URL;
