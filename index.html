@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="栄都ポータル">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!--
-  社内ポータル 入口ページ｜栄都工業　Rev04-20261202（Rev04：個人アカウントで開かれないよう、栄都工業のアカウント用URLで開く／Rev02：ホーム画面に追加でアプリとして置ける・アプリのアイコンにも数字／Rev03：伝言が届いたら通知）
+  社内ポータル 入口ページ｜栄都工業　Rev05-20261202（Rev05：枠の中で開けないときは自動でポータルを直接開く／Rev04：個人アカウントで開かれないよう、栄都工業のアカウント用URLで開く／Rev02：ホーム画面に追加でアプリとして置ける・アプリのアイコンにも数字／Rev03：伝言が届いたら通知）
   中身は社内ポータル（GAS）。この入口ページは、タブのアイコン（会社のマーク）と
   赤い数字（やることの件数）を出すためだけのもの。データはここには一切置かない。
   ポータルから postMessage({eitoPortal:1, badge:n}) を受け取って、タブの題名とアイコンを書き換える。
@@ -39,9 +39,14 @@ const app = document.getElementById('app');
 app.src = PORTAL_URL;
 document.getElementById('direct').href = PORTAL_URL;
 
-// 15秒たってもポータルから「読み込めた」が来なければ、案内を出す（ログインしていないときなど）
+// Rev05：8秒たってもポータルから「読み込めた」が来なければ、枠の中ではなく、ポータル（GAS）そのものを開き直す
+// （個人アカウントが先に選ばれる・許可が必要などで、Googleの確認画面が枠の中に出せないとき。直接開けば会社のアカウントを選べる）
 let ready = false;
-setTimeout(function () { if (!ready) document.getElementById('help').style.display = 'block'; }, 15000);
+setTimeout(function () {
+  if (ready) return;
+  document.getElementById('help').style.display = 'block';
+  try { location.replace(PORTAL_URL); } catch (e) {}
+}, 8000);
 
 // 会社のマークに赤い数字を描く
 const base = new Image();
