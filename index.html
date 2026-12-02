@@ -39,14 +39,16 @@ const app = document.getElementById('app');
 app.src = PORTAL_URL;
 document.getElementById('direct').href = PORTAL_URL;
 
-// Rev05：8秒たってもポータルから「読み込めた」が来なければ、枠の中ではなく、ポータル（GAS）そのものを開き直す
+// Rev05：10秒たってもポータルから「読み込めた」が来なければ、枠の中ではなく、ポータル（GAS）そのものを開き直す
 // （個人アカウントが先に選ばれる・許可が必要などで、Googleの確認画面が枠の中に出せないとき。直接開けば会社のアカウントを選べる）
-let ready = false;
-setTimeout(function () {
+let ready = false, alive = false;
+function goDirect() {
   if (ready) return;
   document.getElementById('help').style.display = 'block';
   try { location.replace(PORTAL_URL); } catch (e) {}
-}, 8000);
+}
+setTimeout(function () { if (!alive) goDirect(); }, 10000);   // ポータルの画面が来ない（Googleの確認画面で止まっている）
+setTimeout(goDirect, 25000);                                    // 画面は来たが、読み込みが終わらない
 
 // 会社のマークに赤い数字を描く
 const base = new Image();
@@ -75,8 +77,9 @@ window.addEventListener('message', function (e) {
   if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin)) return;
   const d = e.data || {};
   if (!d.eitoPortal) return;
-  if (d.ready) { ready = true; document.getElementById('help').style.display = 'none'; }
-  if (typeof d.badge === 'number') { ready = true; setBadge(d.badge); }
+  if (d.hello) alive = true;
+  if (d.ready) { ready = alive = true; document.getElementById('help').style.display = 'none'; }
+  if (typeof d.badge === 'number') { ready = alive = true; setBadge(d.badge); }
   // Rev03：伝言が届いたときの通知（このページは画面の外側なので、パソコン・スマホの通知を出せる）
   if (d.askNotify && 'Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (er) {} }
   if (d.notify && 'Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
