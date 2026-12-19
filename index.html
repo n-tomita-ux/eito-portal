@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="栄都ポータル">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!--
-  社内ポータル 入口ページ｜栄都工業　Rev06-20261202（Rev06：枠の中で開けない端末は、次から最初からポータルを直接開く（許可のくり返し対策）／Rev05：枠の中で開けないときは自動でポータルを直接開く／Rev04：個人アカウントで開かれないよう、栄都工業のアカウント用URLで開く／Rev02：ホーム画面に追加でアプリとして置ける・アプリのアイコンにも数字／Rev03：伝言が届いたら通知）
+  社内ポータル 入口ページ｜栄都工業　Rev07-20261219（Rev07：iPhone・iPadのSafariで開いたときは、すぐ飛ばずに「ホーム画面に追加」の案内を出す（飛ぶと会社のマークでなく画面の写真のアイコンになるため）／Rev06：枠の中で開けない端末は、次から最初からポータルを直接開く（許可のくり返し対策）／Rev05：枠の中で開けないときは自動でポータルを直接開く／Rev04：個人アカウントで開かれないよう、栄都工業のアカウント用URLで開く／Rev02：ホーム画面に追加でアプリとして置ける・アプリのアイコンにも数字／Rev03：伝言が届いたら通知）
   中身は社内ポータル（GAS）。この入口ページは、タブのアイコン（会社のマーク）と
   赤い数字（やることの件数）を出すためだけのもの。データはここには一切置かない。
   ポータルから postMessage({eitoPortal:1, badge:n}) を受け取って、タブの題名とアイコンを書き換える。
@@ -25,12 +25,32 @@
   #help{display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#fff;border:1px solid #EEE7DF;border-radius:12px;
     box-shadow:0 2px 12px rgba(0,0,0,.1);padding:10px 16px;font-size:13px;color:#333;z-index:2;text-align:center;line-height:1.7}
   #help a{color:#007AFF;font-weight:600}
+  #addhome{display:none;position:fixed;inset:0;background:#F4F2EF;z-index:5;overflow:auto;color:#333;padding:calc(env(safe-area-inset-top,0px) + 28px) 22px 28px;box-sizing:border-box}
+  #addhome .box{max-width:440px;margin:0 auto;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.08);border-bottom:2px solid #F97316;padding:22px 20px;text-align:center}
+  #addhome img{width:84px;height:84px;border-radius:18px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  #addhome h1{font-size:19px;margin:12px 0 4px}
+  #addhome .sub{font-size:13px;color:#888;margin-bottom:14px}
+  #addhome ol{text-align:left;font-size:15px;line-height:1.9;padding-left:1.4em;margin:0 0 18px}
+  #addhome b{color:#007AFF}
+  #addhome button{display:block;width:100%;border:none;border-radius:10px;padding:13px;font:inherit;font-size:15px;font-weight:600;background:#007AFF;color:#fff;cursor:pointer}
 </style>
 </head>
 <body>
 <iframe id="app" title="社内ポータル" allow="clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
 <div id="help">表示されないときは、eito810.com のアカウントでGoogleにログインしてから開き直してください<br>
   <a id="direct" target="_top">ポータルを直接開く →</a></div>
+<div id="addhome"><div class="box">
+  <img src="icon-180.png" alt="栄都ポータル">
+  <h1>ホーム画面に入れてください</h1>
+  <div class="sub">このマークでホーム画面に置けます</div>
+  <ol>
+    <li>下（iPadは上）の <b>共有ボタン</b>（四角から矢印）を押す</li>
+    <li><b>「ホーム画面に追加」</b>を押す（見えないときは下へずらす）</li>
+    <li>右上の <b>「追加」</b>を押す</li>
+    <li>次からは、ホーム画面の <b>栄都ポータル</b> から開く</li>
+  </ol>
+  <button id="addgo" type="button">今回はこのままポータルを開く</button>
+</div></div>
 <script>
 // ▼ 社内ポータル（GAS）のウェブアプリURL（/exec）
 const PORTAL_URL = 'https://script.google.com/a/macros/eito810.com/s/AKfycbwcd9JqXmjWGezJXo2mbw3AnZXu8SOdNKnW-3WKrVz0pdxBjtLnjQ75Bl5wTgMNcQQStA/exec';
@@ -50,11 +70,23 @@ function goDirect() {
   try { localStorage.setItem(FRAME_KEY, 'ng'); } catch (e) {}
   location.replace(PORTAL_URL);
 }
-if (frameState === 'ng') {
-  location.replace(PORTAL_URL);              // この端末は直接開く
+function startPortal() {
+  if (frameState === 'ng') {
+    location.replace(PORTAL_URL);              // この端末は直接開く
+  } else {
+    app.src = PORTAL_URL;
+    setTimeout(goDirect, frameState === 'ok' ? 15000 : 8000);   // ポータルの画面が届かない＝Googleの画面で止まっている
+  }
+}
+// Rev07：iPhone・iPadのSafariで開いたとき（ホーム画面から開いたときを除く）は、先に「ホーム画面に追加」の案内を出す。
+// すぐポータルへ飛ぶと、ホーム画面に追加したときに会社のマークでなく画面の写真のアイコンになるため。
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const HOMEAPP = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+if (IOS && !HOMEAPP) {
+  document.getElementById('addhome').style.display = 'block';
+  document.getElementById('addgo').onclick = function () { document.getElementById('addhome').style.display = 'none'; startPortal(); };
 } else {
-  app.src = PORTAL_URL;
-  setTimeout(goDirect, frameState === 'ok' ? 15000 : 8000);   // ポータルの画面が届かない＝Googleの画面で止まっている
+  startPortal();
 }
 
 // 会社のマークに赤い数字を描く
